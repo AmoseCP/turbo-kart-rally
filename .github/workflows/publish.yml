@@ -1,0 +1,94 @@
+name: Publish Godot game
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'godot/**'
+      - 'scripts/godot-build.sh'
+      - '.github/workflows/publish.yml'
+      - 'docs/Godot.md'
+      - 'LICENSE'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Godot 4.7.2 and release templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          url=https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable
+          curl -fsSL --retry 3 "${url}_linux.x86_64.zip" -o editor.zip
+          curl -fsSL --retry 3 "${url}_export_templates.tpz" -o templates.zip
+          echo 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  editor.zip' | sha256sum -c -
+          echo 'f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  templates.zip' | sha256sum -c -
+          unzip -q editor.zip
+          install -m 755 Godot_v4.7.2-stable_linux.x86_64 "$RUNNER_TEMP/godot"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          dest="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "$dest"
+          unzip -qj templates.zip templates/{linux_release.x86_64,windows_release_x86_64.exe,macos.zip,web_nothreads_release.zip,version.txt} -d "$dest"
+      - name: Export all platforms and test each game pack
+        run: bash scripts/godot-build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: game
+          if-no-files-found: error
+          path: |
+            release/TurboKartRally-Godot-*.zip
+            release/TurboKartRally-Godot-*.tar.gz
+            release/Godot-SHA256SUMS.txt
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: release/web
+
+  pages:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: game
+          path: packages
+      - name: Publish tagged release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd packages
+          sha256sum -c Godot-SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --title "Turbo Kart Rally $GITHUB_REF_NAME" \
+            --notes "Play at https://amosecp.github.io/turbo-kart-rally/ or extract a desktop archive. Windows and Linux are x86-64. macOS is universal, ad hoc signed and not notarized. For Steam Deck, use Linux with the Gamepad layout. Serve the Web archive over HTTP." \
+            *.zip *.tar.gz Godot-SHA256SUMS.txt

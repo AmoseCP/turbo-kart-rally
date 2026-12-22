@@ -124,7 +124,7 @@ export class InputController {
       const btn = (i) => {
         const b = pad.buttons?.[i];
         if (!b) return 0;
-        return typeof b === 'object' ? (b.pressed ? Math.max(b.value || 0, 1) : (b.value || 0)) : (b ? 1 : 0);
+        return typeof b === 'object' ? (b.value ?? Number(b.pressed)) : Number(!!b);
       };
       for (const [action, idxs] of Object.entries(GP_ACTIONS)) {
         for (const i of idxs) if (btn(i) > 0.35) { held[action] = true; break; }

@@ -1,4 +1,5 @@
 // Turbo Kart Rally — bootstrap, renderer, post-processing, game state machine and main loop.
+import { handheld } from './platform.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -31,7 +32,10 @@ function safe(tag, fn) {
 const canvas = document.getElementById('game-canvas');
 const uiRoot = document.getElementById('ui-root');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+function renderScale() {
+  return handheld ? Math.min(1, 1280 / innerWidth, 800 / innerHeight) : Math.min(devicePixelRatio || 1, 2);
+}
+renderer.setPixelRatio(renderScale());
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -45,22 +49,24 @@ camera.position.set(0, 30, 60);
 const fallbackScene = new THREE.Scene();
 fallbackScene.background = new THREE.Color(0x2a6fdb);
 
-const composer = new EffectComposer(renderer);
-composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-composer.setSize(window.innerWidth, window.innerHeight);
 const renderPass = new RenderPass(fallbackScene, camera);
-composer.addPass(renderPass);
-const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.32, 0.45, 0.88);
-composer.addPass(bloom);
-composer.addPass(new OutputPass());
+const composer = handheld ? null : new EffectComposer(renderer);
+if (composer) {
+  composer.addPass(renderPass);
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.45, 0.88));
+  composer.addPass(new OutputPass());
+}
 
 function onResize() {
   const w = window.innerWidth, h = window.innerHeight;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  if (renderer.getPixelRatio() !== renderScale()) {
+    renderer.setPixelRatio(renderScale());
+    composer?.setPixelRatio(renderScale());
+  }
   renderer.setSize(w, h, false);
-  composer.setSize(w, h);
-  bloom.setSize(w, h);
+  composer?.setSize(w, h);
 }
 window.addEventListener('resize', onResize);
 
@@ -70,11 +76,11 @@ window.addEventListener('resize', onResize);
 const mods = {};
 async function loadModules() {
   const specs = {
-    track: './track.js', kart: './kart.js', ai: './ai.js', input: './input.js',
-    items: './items.js', effects: './effects.js', models: './models.js', camera: './camera.js',
+    track: () => import('./track.js'), kart: () => import('./kart.js'), ai: () => import('./ai.js'), input: () => import('./input.js'),
+    items: () => import('./items.js'), effects: () => import('./effects.js'), models: () => import('./models.js'), camera: () => import('./camera.js'),
   };
-  await Promise.all(Object.entries(specs).map(async ([k, p]) => {
-    try { mods[k] = await import(p); } catch (e) { console.error(`[main] failed to load ${p}`, e); }
+  await Promise.all(Object.entries(specs).map(async ([k, load]) => {
+    try { mods[k] = await load(); } catch (e) { console.error(`[main] failed to load ${k}`, e); }
   }));
 }
 
@@ -323,7 +329,7 @@ function showIntroCard() {
   uiRoot.appendChild(introCard);
   const name = (world && world.track && world.track.name) || 'Grand Circuit';
   const d = { easy: '50cc', normal: '100cc', hard: '150cc' }[lastSettings.difficulty] || '';
-  introCard.innerHTML = `<div class="ic-sub">${d} · ${lastSettings.laps} LAP${lastSettings.laps > 1 ? 'S' : ''}</div><div class="ic-name">${name}</div><div class="ic-skip">ENTER · SKIP</div>`;
+  introCard.innerHTML = `<div class="ic-sub">${d} · ${lastSettings.laps} LAP${lastSettings.laps > 1 ? 'S' : ''}</div><div class="ic-name">${name}</div><div class="ic-skip">${menu.padMode ? 'A' : 'ENTER'} · SKIP</div>`;
   introCard.classList.remove('show'); void introCard.offsetWidth; introCard.classList.add('show');
 }
 function hideIntroCard() { if (introCard) introCard.classList.remove('show'); }
@@ -400,6 +406,12 @@ window.addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && state !== 'boot') e.preventDefault();
 });
 canvas.addEventListener('click', () => { if (state === 'intro') beginCountdown(); });
+window.addEventListener('blur', () => {
+  if (state === 'racing' || state === 'countdown') pause();
+});
+window.addEventListener('gamepaddisconnected', e => {
+  if (menu.padIndex === e.gamepad.index) pause();
+});
 document.addEventListener('visibilitychange', () => { if (document.hidden && (state === 'racing' || state === 'countdown')) pause(); });
 
 // ---------------------------------------------------------------------------------------------
@@ -532,7 +544,10 @@ function frame() {
     safe('audio.update', () => audio.update(dt, { camera }));
   }
 
-  try { composer.render(dt); } catch (e) { report('render', e); }
+  try {
+    if (composer) composer.render(dt);
+    else renderer.render(renderPass.scene, camera);
+  } catch (e) { report('render', e); }
 }
 
 // ---------------------------------------------------------------------------------------------

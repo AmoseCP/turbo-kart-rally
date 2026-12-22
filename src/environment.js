@@ -1,5 +1,6 @@
 // Environment (Agent 1 — World): sky, lights, fog, terrain, water, mountains, clouds,
 // vegetation, grandstands + crowd, waving flags, lighthouse, boats.
+import { handheld } from './platform.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -125,7 +126,7 @@ export function createEnvironment(scene, renderer, root, L) {
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff0d8, 2.8);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.setScalar(handheld ? 1024 : 2048);
   const SH = 75;
   Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 1, far: 600 });
   sun.shadow.camera.updateProjectionMatrix();

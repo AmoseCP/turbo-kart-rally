@@ -1,4 +1,5 @@
 // Title screen, character select (with difficulty / laps options + controls help), pause menu, gamepad navigation.
+import { handheld, desktopApp } from './platform.js';
 import { bus } from './events.js';
 import { CHARACTERS, GAME_TITLE } from './config.js';
 
@@ -27,6 +28,12 @@ const CONTROLS_HTML = `
   <div class="ctl"><span class="kc wide">ESC</span><span class="kc">P</span> Pause</div>
   <div class="ctl"><span class="kc">M</span> Mute</div>`;
 
+const PAD_HELP = [
+  ['RT / A', 'Accelerate'], ['LT / B', 'Brake / Reverse'], ['LS', 'Steer'],
+  ['RB / X', 'Drift'], ['LB / Y', 'Item'], ['L3 / R3', 'Look back'],
+  ['START', 'Pause'], ['VIEW', 'Mute'],
+].map(([key, label]) => `<div class="ctl"><span class="kc">${key}</span>${label}</div>`).join('');
+
 export class Menu {
   constructor(uiRoot, handlers = {}) {
     this.uiRoot = uiRoot;
@@ -53,8 +60,24 @@ export class Menu {
     this._buildPause();
     this._buildLoading();
 
-    this._onKey = (e) => this._key(e);
+    this._setPadMode(handheld);
+    this._onKey = (e) => {
+      if (e.isTrusted) this._setPadMode(false);
+      this._key(e);
+    };
     window.addEventListener('keydown', this._onKey);
+  }
+
+  _setPadMode(enabled) {
+    if (enabled === this.padMode) return;
+    this.padMode = enabled;
+    this.uiRoot.classList.toggle('pad-mode', enabled);
+    this.titleEl.querySelector('.press-start').textContent = enabled ? 'PRESS A / START' : 'PRESS ENTER / CLICK TO START';
+    this.titleEl.querySelector('.title-foot .kc').textContent = enabled ? 'VIEW' : 'M';
+    this.selectEl.querySelector('.sel-back').textContent = enabled ? 'B · BACK' : 'ESC · BACK';
+    for (const help of this.uiRoot.querySelectorAll('.controls-help')) {
+      help.innerHTML = enabled ? PAD_HELP : CONTROLS_HTML;
+    }
   }
 
   setPortraitProvider(fn) {
@@ -92,6 +115,7 @@ export class Menu {
       <div class="title-foot">
         <span>© Turbo Kart Rally · original procedural game</span>
         <span class="kc">M</span> mute
+        ${desktopApp ? '<span class="pad-exit">Y · EXIT GAME</span>' : ''}
       </div>`;
     t.addEventListener('click', () => { if (this.screen === 'title') this._toSelect(); });
   }
@@ -323,16 +347,32 @@ export class Menu {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let gp = null;
     for (const p of pads || []) if (p && p.connected) { gp = p; break; }
-    if (!gp) return;
+    if (!gp) {
+      if (this.padIndex != null) {
+        this._pad.prev = {};
+        this.padIndex = null;
+        this._setPadMode(false);
+      }
+      return;
+    }
+    if (this.padIndex !== gp.index) this._setPadMode(true);
+    this.padIndex = gp.index;
     const b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
     const now = {
       up: b(12) || ay < -0.6, down: b(13) || ay > 0.6, left: b(14) || ax < -0.6, right: b(15) || ax > 0.6,
-      a: b(0), b: b(1), start: b(9),
+      a: b(0), b: b(1), y: b(3), view: b(8), start: b(9),
     };
     const prev = this._pad.prev;
     const inMenu = this.screen === 'title' || this.screen === 'select' || this.screen === 'pause' || gameState === 'results';
-    const fire = (code) => window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true }));
+    const fire = (code) => {
+      for (const type of ['keydown', 'keyup']) {
+        window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
+      }
+    };
+    if (gp.buttons.some(button => button?.pressed) || Math.abs(ax) > 0.3 || Math.abs(ay) > 0.3) this._setPadMode(true);
+    if (now.view && !prev.view) fire('KeyM');
+    if (desktopApp && this.screen === 'title' && now.y && !prev.y) window.close();
     if (inMenu) {
       const dirs = [['up', 'ArrowUp'], ['down', 'ArrowDown'], ['left', 'ArrowLeft'], ['right', 'ArrowRight']];
       let held = null;

@@ -1,5 +1,13 @@
 # Turbo Kart Rally
 
+[**Play Godot in your browser**](https://amosecp.github.io/turbo-kart-rally/) · [**Download for Windows, Linux, Steam Deck or macOS**](https://github.com/AmoseCP/turbo-kart-rally/releases/latest)
+
+Press Enter or A to start, choose a racer and confirm RACE. Use W or RT to accelerate and Space or RB to drift. The web build requires WebGL 2.
+
+Open [godot/project.godot](godot/project.godot) in Godot 4.7.2. See [controls and export instructions](docs/Godot.md) and [GitHub Actions](https://github.com/AmoseCP/turbo-kart-rally/actions/workflows/publish.yml).
+
+## Original Three.js edition
+
 **An arcade kart racer in the spirit of Mario Kart, built entirely with Three.js. Every mesh, texture, sound effect and music track is generated in code at load time. There are no asset files and no build step.**
 
 The whole game was produced by five Claude Opus 5.5 sub-agents working in parallel from a single prompt, without a single follow-up question. The prompt is reproduced below.
@@ -75,6 +83,25 @@ python3 -m http.server 8080
 ```
 
 Then open http://localhost:8080. Three.js r170 is loaded from jsDelivr through an import map, so an internet connection is needed.
+
+## Offline and macOS builds
+
+With Node.js 22 or newer, run `npm ci` once with internet access, then `npm run build`.
+Open `dist/index.html` directly in a WebGL2 browser. The file embeds the game, Three.js
+and fonts. Keep `dist/LICENSES.txt` with it when distributing.
+
+On macOS with Xcode Command Line Tools, run `npm run desktop` to build
+`release/Turbo Kart Rally.app` for the current Mac using WebKit. The app is ad hoc
+signed for local use. To test startup and race loading, run
+`"release/Turbo Kart Rally.app/Contents/MacOS/TurboKartRally" --smoke-test`.
+The window closes automatically and a successful test exits with code 0.
+
+## Windows, Linux and handhelds
+
+Run `npm ci` then `npm run package` on macOS or Linux with curl, unzip, zip and tar.
+The first build downloads the pinned Electron x64 runtimes and checks their SHA-256
+hashes. Extract the Windows ZIP or Linux tar.gz from `release/` and launch TurboKartRally.
+See [handheld setup and controls](docs/handheld.md) for Steam Deck and Windows handhelds.
 
 ## Project layout
 
