@@ -63,6 +63,9 @@ func _ready():
 	reset_grid()
 	if test:
 		run_test()
+	elif OS.has_feature("web"):
+		await RenderingServer.frame_post_draw
+		JavaScriptBridge.get_interface("window").rallyReady()
 	elif "--capture" in OS.get_cmdline_user_args():
 		capture()
 

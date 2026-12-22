@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Turbo Kart Rally</title>
+$GODOT_HEAD_INCLUDE
+<style>
+* { box-sizing:border-box }
+body { margin:0; background:#0c1435; color:#fff; overflow:hidden; touch-action:none; font-family:system-ui,sans-serif }
+canvas { display:block; outline:none }
+#status { position:fixed; inset:0; z-index:10; display:grid; place-content:center; justify-items:center;
+  background:radial-gradient(ellipse at 50% 40%,#223f81,#0c1435 75%); text-align:center }
+#status::after { content:""; position:absolute; inset:auto 0 0; height:32px; opacity:.14;
+  background:repeating-conic-gradient(#fff 0 25%,transparent 0 50%) 0 0 / 32px 32px }
+#driver { width:min(23vh,120px); aspect-ratio:1; filter:drop-shadow(0 6px 0 #080d28) }
+h1 { margin:20px 0 24px; font:italic 1000 clamp(28px,6vw,62px)/.94 system-ui,sans-serif;
+  letter-spacing:-.045em; text-shadow:0 .08em #060c28 }
+h1 span { display:block; color:#ffda39; font-size:1.15em }
+progress { width:min(320px,68vw); height:9px; border:none; border-radius:10px; overflow:hidden; background:#070d27; accent-color:#ffda39 }
+progress::-webkit-progress-bar { background:#070d27 }
+progress::-webkit-progress-value { background:#ffda39 }
+#message { font-size:14px; font-weight:700; letter-spacing:.08em; max-width:86vw }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<section id="status">
+  <img id="driver" alt="">
+  <h1><span>TURBO</span>KART RALLY</h1>
+  <progress id="progress"></progress>
+  <p id="message" role="status">LOADING PALM COVE</p>
+  <noscript>Enable JavaScript to play Turbo Kart Rally.</noscript>
+</section>
+<script>
+const config = $GODOT_CONFIG;
+const meter = document.getElementById('progress');
+const message = document.getElementById('message');
+document.getElementById('driver').src = config.executable + '.icon.png';
+function failed(error) {
+  console.error(error);
+  meter.hidden = true;
+  message.textContent = 'Unable to load the game. Check your connection and enable WebGL 2, then reload.';
+}
+// Keep the canvas covered through engine initialization and scene creation.
+window.rallyReady = () => requestAnimationFrame(() => {
+  document.getElementById('status')?.remove();
+  document.getElementById('canvas').focus();
+});
+</script>
+<script src="$GODOT_URL" onerror="failed(event)"></script>
+<script>
+if (typeof Engine !== 'undefined') {
+  if (Engine.getMissingFeatures({threads:false}).length) {
+    failed('Missing browser features');
+  } else {
+    new Engine(config).startGame({
+      onProgress(current,total) {
+        if (total > 0) {
+          meter.max = total;
+          meter.value = current;
+          if (current >= total) message.textContent = 'STARTING ENGINES';
+        }
+      }
+    }).catch(failed);
+  }
+}
+</script>
+</body>
+</html>
