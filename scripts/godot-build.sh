@@ -6,6 +6,7 @@ if [[ "$godot" == godot && -x /Applications/Godot.app/Contents/MacOS/Godot ]]; t
   godot=/Applications/Godot.app/Contents/MacOS/Godot
 fi
 mkdir -p release/web
+cmp LICENSE godot/LICENSE.txt
 "$godot" --headless --path godot --import
 check_game() {
   local output
@@ -17,16 +18,17 @@ check_game
 for platform in Windows Linux Web macOS; do
   "$godot" --headless --path godot --export-release "$platform"
 done
-unzip -p release/TurboKartRally-Godot-macOS-universal.zip '*.pck' > release/mac.pck
-for file in release/TurboKartRally-Godot.{exe,x86_64} release/web/index.pck release/mac.pck; do
+unzip -p release/TurboKartRally-macOS-universal.zip '*.pck' > release/mac.pck
+for file in release/TurboKartRally.{exe,x86_64} release/web/index.pck release/mac.pck; do
   check_game --main-pack "$PWD/$file"
 done
 (
   cd release
-  zip -q -j TurboKartRally-Godot-Windows-x64.zip TurboKartRally-Godot.exe ../LICENSE ../docs/Godot.md
-  tar -czf TurboKartRally-Godot-Linux-x64.tar.gz TurboKartRally-Godot.x86_64 -C .. LICENSE docs/Godot.md
+  tar -czf TurboKartRally-Linux-x86_64.tar.gz TurboKartRally.x86_64 -C .. LICENSE docs/Godot.md
   test -s web/index.wasm && test -s web/index.html || exit 1
+  cmp web/index.png web/index.icon.png
   cp ../LICENSE web/LICENSE.txt
-  (cd web && zip -q ../TurboKartRally-Godot-Web.zip index.* LICENSE.txt)
-  shasum -a 256 TurboKartRally-Godot-*.zip TurboKartRally-Godot-*.tar.gz > Godot-SHA256SUMS.txt
+  (cd web && zip -q ../TurboKartRally-Web.zip index.* LICENSE.txt)
+  shasum -a 256 TurboKartRally.exe TurboKartRally-Linux-x86_64.tar.gz \
+    TurboKartRally-macOS-universal.zip TurboKartRally-Web.zip > Rally-SHA256SUMS.txt
 )

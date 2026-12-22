@@ -1,6 +1,6 @@
 # Turbo Kart Rally
 
-[**Play Godot in your browser**](https://amosecp.github.io/turbo-kart-rally/) · [**Download for Windows, Linux, Steam Deck or macOS**](https://github.com/AmoseCP/turbo-kart-rally/releases/latest)
+[**Play Godot in your browser**](https://amosecp.github.io/turbo-kart-rally/) · [**Windows .exe**](https://github.com/AmoseCP/turbo-kart-rally/releases/latest/download/TurboKartRally.exe) · [**Linux, Steam Deck and macOS**](https://github.com/AmoseCP/turbo-kart-rally/releases/latest)
 
 Press Enter or A to start, choose a racer and confirm RACE. Use W or RT to accelerate and Space or RB to drift. The web build requires WebGL 2.
 

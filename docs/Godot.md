@@ -1,7 +1,7 @@
 # Turbo Kart Rally • Godot 4.7
 
-Extract the archive. Start TurboKartRally-Godot.exe on Windows or
-./TurboKartRally-Godot.x86_64 on Linux. On Steam Deck, add the Linux
+On Windows x64, download and run [TurboKartRally.exe](https://github.com/AmoseCP/turbo-kart-rally/releases/latest/download/TurboKartRally.exe) directly. All game data is embedded.
+On macOS or Linux, extract the archive and open the app or run `./TurboKartRally.x86_64`. On Steam Deck, add the Linux
 executable as a non-Steam game in Desktop Mode and use the Gamepad layout.
 Leave Proton off. Pass `-- --handheld` on high-resolution handhelds to cap
 3D rendering at 1280 by 800 and disable MSAA. Use `-- --windowed` for a window.
@@ -45,7 +45,7 @@ and https://github.com/godotengine/godot/blob/master/COPYRIGHT.txt.
 The Publish Godot game workflow builds Windows x64, Linux x64, universal macOS
 and single-threaded Web. Changes to the game on main deploy the web build to
 GitHub Pages. A manual run on main also redeploys Pages. Push a new v-prefixed
-version tag to publish the four archives and SHA-256 checksums to GitHub Releases.
+version tag to publish the standalone Windows executable, three archives and SHA-256 checksums to GitHub Releases.
 The macOS app is ad hoc signed and has no Apple notarization.
 
 To host the Web ZIP locally, extract it and run `python3 -m http.server 8080`
